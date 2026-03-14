@@ -1,4 +1,4 @@
-# Industrial Controller — FreeRTOS on POSIX
+# CereberusRTOS - FreeRTOS on POSIX
 
 A multi-task embedded controller built with FreeRTOS, simulating an industrial sensor pipeline with CAN bus output. Designed as a portfolio project demonstrating real-time operating system concepts, defensive embedded programming, and production-quality task architecture.
 
@@ -33,28 +33,28 @@ A multi-task embedded controller built with FreeRTOS, simulating an industrial s
 └──────────────┘     └─────────────────────────────────────┘
 ```
 
-Tasks communicate exclusively through FreeRTOS queues — there are no direct function calls between tasks and no polling loops. Shared data is protected by a mutex.
+Tasks communicate exclusively through FreeRTOS queues, there are no direct function calls between tasks and no polling loops. Shared data is protected by a mutex.
 
 ---
 
 ## Features
 
-### Phase 1 — Safety & correctness
-- **Queue-based IPC** — sensor → control → CAN pipeline with no shared globals
-- **Mutex protection** — `data_mutex` guards all reads and writes to `SensorData`
-- **Stack overflow detection** — `configCHECK_FOR_STACK_OVERFLOW 2` catches stack corruption on every context switch and reports the offending task name
-- **Timestamped logging** — every log line is prefixed with `xTaskGetTickCount()` in milliseconds for precise timing analysis
+### Phase 1 - Safety & correctness
+- **Queue-based IPC** - sensor → control → CAN pipeline with no shared globals
+- **Mutex protection** - `data_mutex` guards all reads and writes to `SensorData`
+- **Stack overflow detection** - `configCHECK_FOR_STACK_OVERFLOW 2` catches stack corruption on every context switch and reports the offending task name
+- **Timestamped logging** - every log line is prefixed with `xTaskGetTickCount()` in milliseconds for precise timing analysis
 
-### Phase 2 — Observability
-- **Thread-safe logging** — all tasks post to `log_queue`; only `logging_task` calls `printf`, eliminating interleaved output
-- **Runtime stats** — `stats_task` prints per-task CPU usage every 5 seconds using `vTaskGetRunTimeStats()`
-- **Heartbeat timer** — a FreeRTOS software timer fires every 1 s, logging free heap to detect memory leaks over long runs
-- **Heap monitoring** — `xPortGetFreeHeapSize()` reported on every stats cycle
+### Phase 2 - Observability
+- **Thread-safe logging** - all tasks post to `log_queue`; only `logging_task` calls `printf`, eliminating interleaved output
+- **Runtime stats** - `stats_task` prints per-task CPU usage every 5 seconds using `vTaskGetRunTimeStats()`
+- **Heartbeat timer** - a FreeRTOS software timer fires every 1 s, logging free heap to detect memory leaks over long runs
+- **Heap monitoring** - `xPortGetFreeHeapSize()` reported on every stats cycle
 
-### Phase 3 — Resilience & testing
-- **Fault injection** — compile with `-DFAULT_INJECT` to simulate a stuck sensor after 10 s; the control task detects the out-of-range sentinel and escalates to `alarm=2`
-- **CSV data logger** — every sensor reading and alarm decision is appended to `sensor_log.csv` with a tick timestamp; mutex-protected for safe concurrent access
-- **Graceful shutdown** — `SIGINT`/`SIGTERM` handler flushes and closes the CSV before exit
+### Phase 3 - Resilience & testing
+- **Fault injection** - compile with `-DFAULT_INJECT` to simulate a stuck sensor after 10 s; the control task detects the out-of-range sentinel and escalates to `alarm=2`
+- **CSV data logger** - every sensor reading and alarm decision is appended to `sensor_log.csv` with a tick timestamp; mutex-protected for safe concurrent access
+- **Graceful shutdown** - `SIGINT`/`SIGTERM` handler flushes and closes the CSV before exit
 
 ---
 
@@ -71,7 +71,7 @@ industrial-controller/
 │   │   ├── sensor_task.c          # Reads sensors, posts to sensor_queue
 │   │   ├── control_task.c         # Alarm logic, posts to can_queue + CSV
 │   │   ├── can_task.c             # Consumes can_queue, calls CAN driver
-│   │   ├── logging_task.c         # Sole printf caller — drains log_queue
+│   │   ├── logging_task.c         # Sole printf caller - drains log_queue
 │   │   └── stats_task.c           # CPU % per task every 5 s
 │   └── drivers/
 │       ├── can_drivers.c          # CAN hardware abstraction (stubbed for POSIX)
@@ -111,7 +111,7 @@ This produces two binaries:
 | Binary | Description |
 |---|---|
 | `controller` | Normal run |
-| `controller_fault` | Fault injection — sensor freezes at 10 s |
+| `controller_fault` | Fault injection - sensor freezes at 10 s |
 
 ### Run
 
@@ -119,7 +119,7 @@ This produces two binaries:
 # Normal operation
 ./controller
 
-# Fault injection — watch alarm escalate to 2 after 10 s
+# Fault injection - watch alarm escalate to 2 after 10 s
 ./controller_fault
 ```
 
@@ -133,8 +133,8 @@ Industrial Controller Starting...
 [MAIN] Task 'ControlTask' created
 ...
 [  1023 ms] [SENSOR] Temp=83  Pressure=36
-[  1023 ms] [CONTROL] High temp (83°C) — cooling activated  alarm=1
-[  1023 ms] [CAN] Sent — Temp=83  Alarm=1
+[  1023 ms] [CONTROL] High temp (83°C) - cooling activated  alarm=1
+[  1023 ms] [CAN] Sent - Temp=83  Alarm=1
 [  1024 ms] [HEARTBEAT] System alive | free heap: 58320 bytes
 ...
 [STATS] ── Task runtime stats ──────────────────
@@ -164,13 +164,13 @@ tick_ms,temperature,pressure,alarm
 ## Key design decisions
 
 **Why queues instead of global variables?**
-The original version used plain `int temperature` globals shared between tasks. This is a race condition — the sensor task can write mid-read by the control task. Replacing globals with a queue gives atomic, ordered delivery with no locking required at the point of transfer.
+The original version used plain `int temperature` globals shared between tasks. This is a race condition - the sensor task can write mid-read by the control task. Replacing globals with a queue gives atomic, ordered delivery with no locking required at the point of transfer.
 
 **Why a dedicated logging task?**
 `printf` is not thread-safe on all platforms. Even where it is, concurrent calls from multiple tasks produce interleaved output that is impossible to read. Routing all output through a single task and a queue gives clean, ordered, timestamped output with zero risk of interleaving.
 
 **Why `configCHECK_FOR_STACK_OVERFLOW 2`?**
-Method 1 only checks the stack pointer on context switch. Method 2 additionally fills the stack with a known pattern at task creation and checks for pattern corruption — it catches overflows that happen mid-task, not just at the switch boundary. The cost is a small overhead on every context switch, which is acceptable here.
+Method 1 only checks the stack pointer on context switch. Method 2 additionally fills the stack with a known pattern at task creation and checks for pattern corruption - it catches overflows that happen mid-task, not just at the switch boundary. The cost is a small overhead on every context switch, which is acceptable here.
 
 **Why two build targets for fault injection?**
 A compile-time flag (`-DFAULT_INJECT`) rather than a runtime flag keeps the fault path completely absent from the production binary. There is zero overhead and zero risk of accidentally enabling it in a deployed image.
